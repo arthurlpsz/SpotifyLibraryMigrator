@@ -33,7 +33,7 @@ from src.spotify_client import (
 )
 
 st.set_page_config(
-    page_title="Spotify Library Studio",
+    page_title="sieve",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -124,7 +124,7 @@ def render_spotify_auth_box():
 # SIDEBAR
 # ==============================================================================
 with st.sidebar:
-    st.title("Library Studio")
+    st.title("sieve")
     st.caption("Processamento 100% local — sem envio de dados a sites externos.")
 
     if has_valid_token():
@@ -210,7 +210,7 @@ with tab_dash:
                     color_discrete_sequence=["#1DB954", "#38BDF8"],
                 )
                 fig_aba.update_traces(textposition="outside")
-                st.plotly_chart(style_chart(fig_aba, "Registros por Período (Abas do Excel)"), use_container_width=True)
+                st.plotly_chart(style_chart(fig_aba, "Registros por Período (Abas do Excel)"), width="stretch")
 
             with col_b:
                 fig_tipo = px.pie(
@@ -221,7 +221,7 @@ with tab_dash:
                     color_discrete_sequence=["#1DB954", "#38BDF8", "#F59E0B", "#A78BFA"],
                 )
                 fig_tipo.update_traces(textinfo="label+percent", textfont_size=13)
-                st.plotly_chart(style_chart(fig_tipo, "Distribuição por Tipo"), use_container_width=True)
+                st.plotly_chart(style_chart(fig_tipo, "Distribuição por Tipo"), width="stretch")
 
             col_c, col_d = st.columns(2)
             with col_c:
@@ -233,7 +233,7 @@ with tab_dash:
                         color_discrete_sequence=["#1DB954"],
                     )
                     fig_ano.update_traces(line=dict(width=2.5))
-                    st.plotly_chart(style_chart(fig_ano, "Evolução por Ano de Estreia"), use_container_width=True)
+                    st.plotly_chart(style_chart(fig_ano, "Evolução por Ano de Estreia"), width="stretch")
 
             with col_d:
                 if not stats_ex["top_artistas"].empty:
@@ -246,7 +246,7 @@ with tab_dash:
                         color_discrete_sequence=["#1DB954"],
                     )
                     fig_art.update_traces(textposition="outside")
-                    st.plotly_chart(style_chart(fig_art, "Top 15 Artistas na Planilha"), use_container_width=True)
+                    st.plotly_chart(style_chart(fig_art, "Top 15 Artistas na Planilha"), width="stretch")
 
         if spotify_df is not None and not spotify_df.empty:
             st.divider()
@@ -276,7 +276,7 @@ with tab_dash:
                         color_discrete_sequence=["#38BDF8"],
                     )
                     fig_sp_art.update_traces(textposition="outside")
-                    st.plotly_chart(style_chart(fig_sp_art, "Top 15 Artistas no Spotify"), use_container_width=True)
+                    st.plotly_chart(style_chart(fig_sp_art, "Top 15 Artistas no Spotify"), width="stretch")
             with sc2:
                 if not stats_sp["por_ano"].empty:
                     fig_sp_yr = px.bar(
@@ -285,7 +285,7 @@ with tab_dash:
                         y="Faixas",
                         color_discrete_sequence=["#38BDF8"],
                     )
-                    st.plotly_chart(style_chart(fig_sp_yr, "Faixas por Ano de Lançamento (Spotify)"), use_container_width=True)
+                    st.plotly_chart(style_chart(fig_sp_yr, "Faixas por Ano de Lançamento (Spotify)"), width="stretch")
 
 # ------------------------------------------------------------------------------
 # ABA 2: EXPORTAÇÃO PRÓPRIA DO SPOTIFY
@@ -351,7 +351,12 @@ with tab_export:
                     with info_col:
                         st.subheader(chosen["name"])
                         st.write(f"**Faixas:** {chosen['tracks_total']}  |  **Criador:** {chosen['owner'] or 'Você'}")
-                        st.caption("Visibilidade: Pública" if chosen["public"] else "Visibilidade: Privada")
+                        vis = "Pública" if chosen["public"] else "Privada"
+                        ext_url = chosen.get("external_url", "")
+                        if ext_url:
+                            st.caption(f"Visibilidade: {vis}  •  [Abrir no Spotify]({ext_url})")
+                        else:
+                            st.caption(f"Visibilidade: {vis}")
 
         elif modo == "Playlist por Link / ID":
             pl_input = st.text_input("Cole o link ou ID da playlist do Spotify:")
@@ -388,7 +393,7 @@ with tab_export:
     if spotify_df is not None and not spotify_df.empty:
         st.divider()
         st.subheader(f"Prévia: {st.session_state['exported_label']} ({len(spotify_df)} faixas)")
-        st.dataframe(spotify_df.head(100), use_container_width=True)
+        st.dataframe(spotify_df.head(100), width="stretch")
 
         dl1, dl2 = st.columns(2)
         with dl1:
@@ -449,7 +454,7 @@ with tab_compare:
             keys = ["faltando_excel", "faltando_spotify", "duplicadas", "divergencias", "conferencia_albuns"]
             for st_tab, key in zip(sub_tabs, keys):
                 with st_tab:
-                    st.dataframe(comp[key], use_container_width=True)
+                    st.dataframe(comp[key], width="stretch")
 
 # ------------------------------------------------------------------------------
 # ABA 4: MIGRAR PARA O SPOTIFY

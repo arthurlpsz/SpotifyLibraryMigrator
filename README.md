@@ -1,4 +1,4 @@
-# Spotify Library Migrator 🎵
+# sieve
 
 Um projeto em Python para **migrar, reconstruir e organizar uma biblioteca musical no Spotify a partir de uma planilha Excel**, utilizando a Spotify Web API.
 
@@ -26,7 +26,7 @@ O programa tenta identificar a versão mais adequada considerando metadados como
 ## Estrutura do projeto
 
 ```text
-SpotifyLibraryMigrator/
+sieve/
 │
 ├── main.py
 ├── Musicas_Curtidas.xlsx
@@ -443,3 +443,10 @@ Algumas possibilidades de evolução:
 Projeto independente e sem vínculo oficial com o Spotify.
 
 Spotify e Spotify Web API pertencem aos seus respectivos proprietários.
+
+## Interface Web Local (GrooveBox)
+
+```bash
+pip install -r requirements.txt
+python -m streamlit run app.py
+```

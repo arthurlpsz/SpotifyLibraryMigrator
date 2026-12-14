@@ -1,3 +1,5 @@
+"""Análises da biblioteca musical (Dashboard) e comparador Spotify x Excel ordenado por artista."""
+
 import collections
 import datetime
 import difflib

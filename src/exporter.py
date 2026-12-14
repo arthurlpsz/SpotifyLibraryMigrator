@@ -99,6 +99,7 @@ def list_user_playlists(sp_client) -> list[dict]:
                     "owner": (pl.get("owner") or {}).get("display_name", ""),
                     "public": pl.get("public", False),
                     "image_url": image_url,
+                    "external_url": (pl.get("external_urls") or {}).get("spotify", ""),
                 }
             )
         if not res.get("next"):

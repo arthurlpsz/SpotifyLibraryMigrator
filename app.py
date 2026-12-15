@@ -12,6 +12,7 @@ from src.dashboard_analytics import (
     compute_spotify_dashboard_stats,
     load_excel_library,
 )
+from src.migrator import run_migration
 from src.exporter import (
     dataframe_to_csv_bytes,
     dataframe_to_excel_bytes,
@@ -34,6 +35,7 @@ from src.spotify_client import (
 
 st.set_page_config(
     page_title="sieve",
+    page_icon="assets/sieve-icon.png",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -45,10 +47,22 @@ st.markdown(
         padding-top: 3.2rem;
         padding-bottom: 2rem;
     }
+    [data-testid="stHeaderActionElements"] {
+        display: none;
+    }
     div[data-testid="stMetricValue"] {
         font-size: 1.75rem;
         font-weight: 700;
-        color: #1DB954;
+        color: #38BDF8;
+    }
+    .sieve-status-ok {
+        background: rgba(56, 189, 248, 0.10);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        color: #E0F2FE;
+        padding: 0.55rem 0.85rem;
+        border-radius: 0.5rem;
+        font-size: 0.88rem;
+        font-weight: 500;
     }
     div[data-testid="stMetricLabel"] {
         font-size: 0.9rem;
@@ -124,11 +138,11 @@ def render_spotify_auth_box():
 # SIDEBAR
 # ==============================================================================
 with st.sidebar:
-    st.title("sieve")
+    st.image("assets/sieve-logo.svg", width=138)
     st.caption("Processamento 100% local — sem envio de dados a sites externos.")
 
     if has_valid_token():
-        st.success("Spotify conectado")
+        st.markdown('<div class="sieve-status-ok">Spotify conectado</div>', unsafe_allow_html=True)
     elif has_saved_credentials():
         st.info("Credenciais salvas (login pendente)")
     else:
@@ -207,7 +221,8 @@ with tab_dash:
                     y=["Singles", "Álbuns / EPs"],
                     barmode="group",
                     text_auto=True,
-                    color_discrete_sequence=["#1DB954", "#38BDF8"],
+                    labels={"value": "Registros", "variable": ""},
+                    color_discrete_sequence=["#38BDF8", "#818CF8"],
                 )
                 fig_aba.update_traces(textposition="outside")
                 st.plotly_chart(style_chart(fig_aba, "Registros por Período (Abas do Excel)"), width="stretch")
@@ -217,10 +232,13 @@ with tab_dash:
                     stats_ex["por_tipo"],
                     names="Tipo",
                     values="Registros",
-                    hole=0.5,
-                    color_discrete_sequence=["#1DB954", "#38BDF8", "#F59E0B", "#A78BFA"],
+                    hole=0.52,
+                    color_discrete_sequence=["#38BDF8", "#818CF8", "#22D3EE", "#94A3B8"],
                 )
-                fig_tipo.update_traces(textinfo="label+percent", textfont_size=13)
+                fig_tipo.update_traces(
+                    texttemplate="%{label} %{percent:.1%}",
+                    textfont_size=12,
+                )
                 st.plotly_chart(style_chart(fig_tipo, "Distribuição por Tipo"), width="stretch")
 
             col_c, col_d = st.columns(2)
@@ -230,7 +248,7 @@ with tab_dash:
                         stats_ex["por_ano"],
                         x="Ano",
                         y="Registros",
-                        color_discrete_sequence=["#1DB954"],
+                        color_discrete_sequence=["#38BDF8"],
                     )
                     fig_ano.update_traces(line=dict(width=2.5))
                     st.plotly_chart(style_chart(fig_ano, "Evolução por Ano de Estreia"), width="stretch")
@@ -243,7 +261,7 @@ with tab_dash:
                         y="Artista",
                         orientation="h",
                         text_auto=True,
-                        color_discrete_sequence=["#1DB954"],
+                        color_discrete_sequence=["#38BDF8"],
                     )
                     fig_art.update_traces(textposition="outside")
                     st.plotly_chart(style_chart(fig_art, "Top 15 Artistas na Planilha"), width="stretch")
@@ -462,18 +480,93 @@ with tab_compare:
 with tab_migrate:
     st.header("Migrar Musicas_Curtidas.xlsx para o Spotify")
     st.write(
-        "Importa as faixas e álbuns da sua planilha para as Músicas Curtidas do Spotify, "
-        "mantendo o controle de progresso em `progress.json`."
+        "Busca e adiciona as faixas e álbuns da sua planilha às **Músicas Curtidas** do Spotify, "
+        "salvando o andamento em `progress.json`."
     )
     if excel_df.empty:
         st.info("Carregue `Musicas_Curtidas.xlsx` para habilitar a migração.")
+    elif not has_saved_credentials():
+        st.warning("Configure suas credenciais na aba **Credenciais e Cache** antes de migrar.")
+    elif not has_valid_token():
+        render_spotify_auth_box()
     else:
-        st.success(f"Planilha pronta: {len(excel_df)} registros carregados.")
-        st.caption("Para execuções longas com barra de progresso no terminal, você pode rodar `python main.py`.")
-        if not has_saved_credentials():
-            st.warning("Configure suas credenciais na aba **Credenciais e Cache** antes de migrar.")
+        escopo_opcoes = ["Planilha inteira (Musicas_Curtidas.xlsx)"]
+        df_faltando_sp = pd.DataFrame()
+        if spotify_df is not None and not spotify_df.empty:
+            comp_mig = compare_libraries(excel_df, spotify_df)
+            df_faltando_sp = comp_mig["faltando_spotify"]
+            if not df_faltando_sp.empty:
+                escopo_opcoes.insert(0, f"Apenas o que falta no Spotify ({len(df_faltando_sp)} registros)")
+
+        escopo = st.radio("O que você deseja enviar:", escopo_opcoes, horizontal=True)
+
+        c_opt1, c_opt2, c_opt3 = st.columns(3)
+        with c_opt1:
+            use_progress = st.checkbox("Pular itens já salvos em progress.json", value=True)
+        with c_opt2:
+            dry_run = st.checkbox("Modo simulação (apenas testar buscas)", value=False)
+        with c_opt3:
+            clear_first = st.checkbox("Apagar curtidas atuais antes", value=False)
+
+        if clear_first and not dry_run:
+            st.warning("Atenção: todas as suas Músicas Curtidas atuais no Spotify serão removidas antes de iniciar.")
+
+        if escopo.startswith("Apenas o que falta"):
+            # Reconstrói as linhas originais do excel_df correspondentes ao que falta no Spotify
+            chaves_faltando = set(
+                zip(
+                    df_faltando_sp["Nome"].astype(str).str.strip(),
+                    df_faltando_sp["Artista"].astype(str).str.strip(),
+                )
+            )
+            df_target = excel_df[
+                excel_df.apply(
+                    lambda r: (str(r.get("NOME", "")).strip(), str(r.get("ARTISTAS/GRUPO", "")).strip()) in chaves_faltando,
+                    axis=1,
+                )
+            ].copy()
         else:
-            st.info("Após conectar sua conta na aba Exportar do Spotify, o token já fica pronto para o `python main.py`.")
+            df_target = excel_df.copy()
+
+        st.caption(f"Registros selecionados para processamento: **{len(df_target)}**")
+
+        if st.button("Iniciar Migração para o Spotify", type="primary"):
+            if df_target.empty:
+                st.info("Nenhum registro pendente para enviar.")
+            else:
+                prog_bar = st.progress(0, text="Preparando migração...")
+
+                def on_mig_progress(done: int, total: int, label: str):
+                    pct = min(done / max(total, 1), 1.0)
+                    prog_bar.progress(pct, text=f"Processando {done} de {total}: {label}")
+
+                res_mig = run_migration(
+                    df_target,
+                    use_progress=use_progress,
+                    dry_run=dry_run,
+                    clear_library_first=clear_first,
+                    progress_callback=on_mig_progress,
+                )
+                st.session_state["migration_result"] = res_mig
+
+        res_mig = st.session_state.get("migration_result")
+        if res_mig:
+            st.divider()
+            prefixo = "[Simulação] " if res_mig["dry_run"] else ""
+            st.subheader(f"{prefixo}Resumo da Migração")
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("Singles Adicionados", res_mig["added_tracks"])
+            m2.metric("Álbuns Adicionados", res_mig["added_albums"])
+            m3.metric("Pulados (progress.json)", res_mig["skipped"])
+            m4.metric("Não Encontrados", len(res_mig["not_found"]))
+
+            if not res_mig["not_found"].empty:
+                with st.expander(f"Ver itens não encontrados ({len(res_mig['not_found'])})"):
+                    st.dataframe(res_mig["not_found"], width="stretch")
+
+            if not res_mig["errors"].empty:
+                with st.expander(f"Ver erros durante o envio ({len(res_mig['errors'])})"):
+                    st.dataframe(res_mig["errors"], width="stretch")
 
 # ------------------------------------------------------------------------------
 # ABA 5: CREDENCIAIS & CACHE

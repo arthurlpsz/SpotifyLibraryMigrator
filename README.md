@@ -344,13 +344,13 @@ SPOTIPY_REDIRECT_URI
 O token de autorização do Spotify é armazenado fora da pasta do projeto, no perfil do usuário:
 
 ```text
-~/.spotify-library-migrator/
+~/.sieve/
 ```
 
 No Windows, isso corresponde a algo semelhante a:
 
 ```text
-C:\Users\SEU_USUARIO\.spotify-library-migrator\
+C:\Users\SEU_USUARIO\.sieve\
 ```
 
 O Spotipy utiliza o refresh token para renovar a autorização quando necessário.

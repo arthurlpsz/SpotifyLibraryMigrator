@@ -109,7 +109,7 @@ def style_chart(fig, title: str):
     return fig
 
 
-def render_spotify_auth_box():
+def render_spotify_auth_box(key_prefix: str = "default"):
     """Login OAuth direto na interface em 2 passos."""
     st.info("Conecte sua conta do Spotify em 2 passos para liberar a exportação automática:")
     try:
@@ -119,7 +119,7 @@ def render_spotify_auth_box():
         st.error(f"Erro ao gerar link de login: {exc}")
         return
 
-    with st.form("oauth_paste_form"):
+    with st.form(f"oauth_paste_form_{key_prefix}"):
         callback_url = st.text_input(
             "Passo 2: Cole a URL completa que abriu no navegador (com ?code=...)",
             placeholder="http://127.0.0.1:8888/callback?code=...",
@@ -318,7 +318,7 @@ with tab_export:
     if not has_saved_credentials():
         st.warning("Configure primeiro seu `Client ID` e `Client Secret` na aba **Credenciais e Cache**.")
     elif not has_valid_token():
-        render_spotify_auth_box()
+        render_spotify_auth_box("export")
     else:
         # Carrega automaticamente as playlists na primeira abertura da aba autenticada
         if st.session_state["user_playlists"] is None:
@@ -404,10 +404,16 @@ with tab_export:
                 prog.progress(1.0, text=f"Concluído: {len(df_out)} faixas exportadas.")
                 st.session_state["exported_df"] = df_out
                 st.session_state["exported_label"] = label
-                st.success(f"{len(df_out)} faixas exportadas com sucesso.")
+                st.session_state["export_just_done"] = len(df_out)
+                st.rerun()
             except Exception as exc:
                 st.error(f"Erro durante a exportação: {exc}")
 
+    exported_count = st.session_state.pop("export_just_done", None)
+    if exported_count is not None:
+        st.success(f"{exported_count} faixas exportadas com sucesso.")
+
+    spotify_df = st.session_state.get("exported_df")
     if spotify_df is not None and not spotify_df.empty:
         st.divider()
         st.subheader(f"Prévia: {st.session_state['exported_label']} ({len(spotify_df)} faixas)")
@@ -488,7 +494,7 @@ with tab_migrate:
     elif not has_saved_credentials():
         st.warning("Configure suas credenciais na aba **Credenciais e Cache** antes de migrar.")
     elif not has_valid_token():
-        render_spotify_auth_box()
+        render_spotify_auth_box("migrate")
     else:
         escopo_opcoes = ["Planilha inteira (Musicas_Curtidas.xlsx)"]
         df_faltando_sp = pd.DataFrame()

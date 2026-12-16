@@ -8,7 +8,7 @@ import spotipy
 from spotipy.exceptions import SpotifyException
 from spotipy.oauth2 import SpotifyOAuth
 
-SERVICE_NAME = "spotify-library-migrator"
+SERVICE_NAME = "sieve"
 DEFAULT_REDIRECT_URI = "http://127.0.0.1:8888/callback"
 SCOPES = (
     "user-library-read "
@@ -17,7 +17,7 @@ SCOPES = (
     "playlist-read-collaborative"
 )
 
-TOKEN_DIR = Path.home() / ".spotify-library-migrator"
+TOKEN_DIR = Path.home() / ".sieve"
 TOKEN_CACHE = TOKEN_DIR / "spotify_oauth_cache"
 TOKEN_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -74,7 +74,7 @@ def save_credentials(client_id, client_secret, redirect_uri=DEFAULT_REDIRECT_URI
 
 
 def clear_oauth_token():
-    """Remove o token OAuth salvo em ~/.spotify-library-migrator/ e limpa a instância."""
+    """Remove o token OAuth salvo em ~/.sieve/ e limpa a instância."""
     global _sp_instance
     _sp_instance = None
     removed = False
